@@ -64,6 +64,10 @@ return [
         'database' => env('DB_DATABASE', 'rankgrow'),
         'username' => env('DB_USERNAME', 'root'),
         'password' => env('DB_PASSWORD', ''),
+        // TLS for cloud MySQL (e.g. TiDB Cloud requires it): DB_SSL=true.
+        // DB_SSL_CA optionally overrides the CA bundle path.
+        'ssl' => env_bool('DB_SSL', false),
+        'ssl_ca' => env('DB_SSL_CA', '/etc/ssl/certs/ca-certificates.crt'),
     ],
     'mail' => [
         'enabled' => env_bool('MAIL_ENABLED', false),

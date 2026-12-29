@@ -1,0 +1,44 @@
+# RankGrow — Render Blueprint
+# One Docker web service; database is external (TiDB Cloud Starter).
+# Secrets use sync: false — Render prompts for them on Blueprint deploy
+# and they are never stored in this repository.
+services:
+  - type: web
+    name: rankgrow
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      # Set to the assigned https://<service>.onrender.com URL after the
+      # first deploy (used for canonical links, sitemap, OAuth redirects).
+      - key: APP_URL
+        sync: false
+      # Long random secret; entered in Render, never committed.
+      - key: APP_KEY
+        sync: false
+      - key: DB_HOST
+        value: gateway01.ap-northeast-1.prod.aws.tidbcloud.com
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_DATABASE
+        value: rankgrow
+      - key: DB_USERNAME
+        value: km9DEH2MHj5X7HM.root
+      # TiDB Cloud password; entered in Render, never committed.
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL
+        value: "true"
+      # First-boot admin (created only if no admin exists yet).
+      # Remove ADMIN_PASSWORD in Render after first login.
+      - key: ADMIN_NAME
+        value: Shashank Singh Rajput
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false

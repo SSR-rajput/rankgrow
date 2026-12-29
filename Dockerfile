@@ -3,7 +3,7 @@
 FROM php:8.3-apache
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libonig-dev \
+    && apt-get install -y --no-install-recommends libonig-dev ca-certificates \
     && docker-php-ext-install pdo_mysql mbstring \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
@@ -26,5 +26,7 @@ RUN mkdir -p public/uploads storage/logs storage/reports \
     && chown -R www-data:www-data public/uploads storage \
     && chmod -R 775 public/uploads storage
 
-# Render provides $PORT; Apache must listen on it.
-CMD ["sh", "-c", "sed -ri \"s/Listen 80/Listen ${PORT:-80}/\" /etc/apache2/ports.conf && sed -ri \"s/:80>/:${PORT:-80}>/\" /etc/apache2/sites-available/*.conf && apache2-foreground"]
+# Entrypoint self-initializes the cloud database (schema/seed/first admin,
+# idempotent), then points Apache at $PORT (Render provides it).
+RUN chmod +x /var/www/html/docker-entrypoint.sh
+CMD ["/var/www/html/docker-entrypoint.sh"]

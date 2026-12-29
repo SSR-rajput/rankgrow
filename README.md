@@ -237,34 +237,62 @@ functionality.
 
 ---
 
-## Deployment — Recommended Cloud Route (No Local Setup Needed)
+## Deployment — Render (Docker) + TiDB Cloud (Recommended, No Local Setup)
 
-You do **not** need to install PHP or MySQL on your own computer.
-RankGrow is designed to run in the cloud:
+You do **not** need to install PHP or MySQL on your own computer, and you
+do **not** need to import any SQL by hand: on first boot the container
+creates the database, imports the schema and seed data, and creates your
+admin account automatically (idempotently — existing data is never
+overwritten on later boots).
 
-1. **Push this code to a GitHub repository.**
-2. **Create a cloud MySQL database** (for example Aiven, PlanetScale,
-   Railway MySQL, or your PHP host's MySQL). Note its host, port, database
-   name, username and password.
-3. **Import the database** using your cloud provider's SQL console, or any
-   MySQL client: first `database/schema.sql`, then `database/seed.sql`.
-4. **Deploy the app:**
-   - **Render (Docker):** New → Web Service → connect the GitHub repo →
-     Runtime: **Docker** (the included `Dockerfile` is detected
-     automatically). Render does not provide PHP/MySQL natively, which is
-     why the Docker image + external cloud MySQL combination is used.
-   - **PHP hosting (shared hosting / VPS):** point the domain document
-     root to `public/`, or upload to `public_html` — the root `.htaccess`
-     forwards requests into `public/` and protects private folders.
-5. **Set environment variables** in the host dashboard (never in code):
-   `APP_URL` (your public URL), `APP_ENV=production`, `APP_DEBUG=false`,
-   `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`,
-   and the mail settings.
-6. **Create your admin account.** On a host with shell access run
-   `php database/create_admin.php`. On Render, open the service **Shell**
-   tab and run the same command there.
-7. Open your public URL, register a test user, then log in as admin and
-   open `/admin` to verify everything works.
+1. **Create a free TiDB Cloud Starter database** (MySQL-compatible, TLS
+   required) at tidbcloud.com. Note the connection **host**, **port**
+   (4000), **username**, and generate a **password**. Keep the password
+   private; it is entered only in Render's environment settings, never
+   in code or chat.
+2. **Deploy on Render:** New → Web Service → connect the GitHub repo →
+   Runtime: **Docker** (the included `Dockerfile` is detected
+   automatically). Render does not provide PHP/MySQL natively, which is
+   why the Docker image + external cloud MySQL combination is used.
+3. **Set these environment variables** in the Render dashboard
+   (Environment tab; never in code):
+
+   | Variable | Value |
+   |---|---|
+   | `APP_ENV` | `production` |
+   | `APP_DEBUG` | `false` |
+   | `APP_URL` | Your public URL, e.g. `https://rankgrow.onrender.com` (update it after Render assigns the URL, then redeploy; used for canonical/OG links, sitemap and OAuth redirects) |
+   | `APP_KEY` | A long random secret (see `.env.example`). The app runs without it, but OAuth tokens and admin-panel API secrets are then stored unencrypted, so set it in production and do not change it later |
+   | `DB_HOST` | TiDB Cloud host |
+   | `DB_PORT` | `4000` |
+   | `DB_DATABASE` | `rankgrow` (created automatically on first boot) |
+   | `DB_USERNAME` | TiDB Cloud username |
+   | `DB_PASSWORD` | TiDB Cloud password (enter it yourself in Render) |
+   | `DB_SSL` | `true` (TiDB Cloud requires TLS; certificate verified against the system CA bundle) |
+   | `ADMIN_NAME` | Your name (first boot only) |
+   | `ADMIN_EMAIL` | Your admin login email (first boot only) |
+   | `ADMIN_PASSWORD` | Your admin password, minimum 8 characters (first boot only — **remove it from Render after you have logged in**) |
+
+4. **Deploy.** On boot, `docker-entrypoint.sh` runs
+   `database/init_cloud.php`: it connects with retries, creates the
+   `rankgrow` database, imports `database/schema.sql` (only missing
+   tables) and `database/seed.sql` (only when plans are empty), and
+   creates the admin account from `ADMIN_*` only if no admin exists.
+   If the database is briefly unavailable, Apache still starts and the
+   next boot retries initialization.
+5. Open your public URL, log in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`,
+   open `/admin`, then **delete `ADMIN_PASSWORD` (and optionally
+   `ADMIN_NAME` / `ADMIN_EMAIL`) from Render's environment** and let it
+   redeploy. Upload your UPI QR under Admin → Payments → UPI QR Settings.
+6. Optional API keys (PageSpeed, Google OAuth, Razorpay) can be entered
+   later in **Admin → Settings → API Keys**; no redeploy needed.
+
+Alternative hosts: any Docker host works the same way. On PHP shared
+hosting/VPS, point the document root to `public/` (or upload to
+`public_html`; the root `.htaccess` forwards into `public/`), set the
+same environment variables, and run `php database/init_cloud.php` once —
+or import `schema.sql` + `seed.sql` manually and create the admin with
+`php database/create_admin.php` (still supported).
 
 > Free cloud tiers may sleep after inactivity, so the first request after
 > a pause can be slow. Uploaded files and logs on ephemeral filesystems
@@ -442,7 +470,8 @@ rankgrow/
     seed.sql       Categories, plans, blog categories
     upgrade-phase4.sql  For databases created in Phase 1-3
     upgrade-phase5.sql  Performance indexes for Phase 1-4 databases
-    create_admin.php
+    create_admin.php   (manual admin creation)
+    init_cloud.php     (automatic first-boot cloud initialization)
   scripts/
     sync-search-console.php   Daily Search Console sync (cron)
     expire-subscriptions.php  Daily expiry tidy-up (cron)
@@ -514,12 +543,15 @@ persistent disk/volume or PHP hosting with permanent storage.
 
 1. Deploy the code (Render Docker + external MySQL, docker-compose on
    a VPS, or PHP hosting) and point the domain at `public/`.
-2. Import `database/schema.sql`, then `database/seed.sql`
-   (docker-compose does this automatically on first boot).
-3. Set production `.env` values: `APP_ENV=production`,
-   `APP_DEBUG=false`, real `APP_URL` (https), database credentials,
-   and a random `APP_KEY`.
-4. Create your admin account: `php database/create_admin.php`.
+2. Set the production environment variables listed in the deployment
+   section above (`APP_ENV=production`, `APP_DEBUG=false`, real
+   `APP_URL`, `APP_KEY`, `DB_*` including `DB_SSL=true` for TiDB Cloud,
+   and first-boot `ADMIN_*`).
+3. Deploy: the Docker entrypoint runs `database/init_cloud.php`, which
+   creates the database, schema, seed data and first admin
+   automatically. (Manual alternative: import `schema.sql` +
+   `seed.sql`, then `php database/create_admin.php`.)
+4. Log in as admin, then remove `ADMIN_PASSWORD` from the environment.
 5. Log in as admin → **Admin → Payments → UPI QR Settings**: upload
    your own UPI QR image, UPI ID and payee name.
 6. Optional: **Admin → Settings → API Keys** — add the PageSpeed key

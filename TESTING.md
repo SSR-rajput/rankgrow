@@ -592,3 +592,26 @@ UTC database server (this combination exposed a real bug, below).
   check of the new admin screens.
 - Persistent upload storage on ephemeral hosts remains an operational
   requirement, documented in the README go-live checklist.
+
+## Cloud deploy preparation (Render Docker + TiDB Cloud)
+
+- `DB_SSL=true` support in `Database` and `database/init_cloud.php`
+  (PDO `MYSQL_ATTR_SSL_CA` against the system CA bundle,
+  `ca-certificates` added to the Docker image; local non-SSL unchanged).
+- `database/init_cloud.php` + `docker-entrypoint.sh`: idempotent
+  first-boot initialization (create database, schema only when tables
+  are missing, seed only when plans are empty, first admin from
+  `ADMIN_*` env only when no admin exists; connection retries, Apache
+  still starts if the database is unavailable).
+- `render.yaml` Blueprint: one free Docker web service (`rankgrow`,
+  Singapore), secrets as `sync: false`.
+- Verified with static PHP 8.3.13: `php -l` on all 107 PHP files passed;
+  entrypoint shell syntax OK; SQL statement splitter produces exactly
+  21 schema statements (17 CREATE TABLE) and 4 seed statements;
+  init against an unreachable database retries then exits non-zero
+  without hanging; `Database::isAvailable()` fails gracefully with
+  `DB_SSL` both off and on; `render.yaml` parses as valid YAML with
+  secrets unvalued.
+- Not verified locally: live TiDB Cloud connection and full init
+  idempotency against a real MySQL/TiDB server (no MySQL server was
+  available in the test environment); Docker image build.
