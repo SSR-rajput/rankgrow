@@ -31,6 +31,17 @@
             </div>
         <?php endif; ?>
 
+        <?php if (!empty($googleProblems)): ?>
+            <div class="alert alert-warning">
+                <strong>Configuration problem:</strong>
+                <ul class="mb-0">
+                    <?php foreach ($googleProblems as $problem): ?>
+                        <li><?= e($problem) ?></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+        <?php endif; ?>
+
         <div class="rg-card mb-4">
             <h2 class="h5">Connection</h2>
             <p class="rg-muted">

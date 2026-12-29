@@ -181,6 +181,7 @@ $routes = [
     ['GET',  '/admin/logs',                    [AdminController::class, 'logs']],
     ['GET',  '/admin/settings',                [AdminController::class, 'settings']],
     ['POST', '/admin/settings/api-keys',       [AdminController::class, 'updateApiKeys']],
+    ['POST', '/admin/settings/api-test',       [AdminController::class, 'testApi']],
 ];
 
 foreach ($routes as [$routeMethod, $pattern, $handler]) {

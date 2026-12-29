@@ -52,6 +52,7 @@ final class SearchConsoleController
             'meta_description' => 'Connect Google Search Console to track keyword performance on RankGrow.',
             'user' => $user,
             'googleConfigured' => $configured,
+            'googleProblems' => GoogleOAuthService::diagnostics(),
             'connected' => $connected,
             'connections' => OAuthConnection::forUser($userId),
             'properties' => $properties,
@@ -107,13 +108,22 @@ final class SearchConsoleController
             redirect('/user/search-console');
         }
         if (!empty($_GET['error'])) {
-            flash('warning', 'Google connection was cancelled. No changes were made.');
+            $googleError = preg_replace('/[^a-z_]/', '', (string) $_GET['error']);
+            flash('warning', $googleError === 'access_denied'
+                ? 'Google connection was cancelled on the Google screen. No changes were made.'
+                : 'Google returned an error: ' . $googleError
+                    . '. If the app is in Testing mode in Google Cloud Console, '
+                    . 'add your Google account as a test user, then try again.');
             redirect('/user/search-console');
         }
         $code = (string) ($_GET['code'] ?? '');
-        $tokens = $code !== '' ? GoogleOAuthService::exchangeCode($code) : null;
+        $exchange = $code !== ''
+            ? GoogleOAuthService::exchangeCodeDetailed($code)
+            : ['tokens' => null, 'error' => 'Google did not send a sign-in code.'];
+        $tokens = $exchange['tokens'];
         if ($tokens === null) {
-            flash('danger', 'Google did not return a valid connection. Please try again.');
+            flash('danger', $exchange['error']
+                ?? 'Google did not return a valid connection. Please try again.');
             redirect('/user/search-console');
         }
 

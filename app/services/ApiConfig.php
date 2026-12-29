@@ -73,6 +73,31 @@ final class ApiConfig
     /** @var array<string, ?string>|null Per-request cache of settings rows. */
     private static ?array $settingsCache = null;
 
+    /**
+     * Clean a pasted credential: strip surrounding quotes (common when
+     * copying from a downloaded JSON file in Notepad, e.g. "AIza..." or
+     * 'GOCSPX-...') and remove whitespace/newlines inside keys and IDs.
+     * Without this, Google rejects the value and the failure looks
+     * mysterious even though the admin page says "Configured".
+     */
+    public static function normalize(string $field, string $value): string
+    {
+        $value = trim($value);
+        // Strip surrounding quotes and trailing commas (JSON copy-paste
+        // leftovers like:  "123-abc.apps.googleusercontent.com",  ).
+        do {
+            $before = $value;
+            $value = rtrim(trim($value), ',');
+            if (strlen($value) >= 2
+                && (($value[0] === '"' && str_ends_with($value, '"'))
+                    || ($value[0] === "'" && str_ends_with($value, "'")))) {
+                $value = trim(substr($value, 1, -1));
+            }
+        } while ($value !== $before);
+        // Keys/IDs/secrets never contain whitespace; a URL must not either.
+        return (string) preg_replace('/\s+/', '', $value);
+    }
+
     /** Effective value: admin-panel setting first, environment fallback. */
     public static function get(string $field): string
     {
@@ -82,9 +107,61 @@ final class ApiConfig
         }
         $stored = self::storedValue($field);
         if ($stored !== null && trim($stored) !== '') {
-            return trim($stored);
+            return self::normalize($field, $stored);
         }
-        return trim((string) config($definition['config'], ''));
+        return self::normalize($field, (string) config($definition['config'], ''));
+    }
+
+    /**
+     * True when a value is saved in the admin panel but cannot be read
+     * back (encrypted with a different APP_KEY). The admin page must
+     * say this out loud instead of silently showing "Not configured".
+     */
+    public static function isUnreadable(string $field): bool
+    {
+        $definition = self::FIELDS[$field] ?? null;
+        if ($definition === null || !$definition['secret']) {
+            return false;
+        }
+        self::storedValue($field); // prime cache
+        $raw = self::$settingsCache[$field] ?? null;
+        return $raw !== null && $raw !== ''
+            && TokenCipher::decrypt($raw) === null;
+    }
+
+    /**
+     * Format sanity check so obviously-wrong pastes are flagged on the
+     * admin page instead of failing silently at Google.
+     *
+     * @return ?string Warning text, or null when the format looks right
+     *                 (or the field has no known format / is empty).
+     */
+    public static function formatWarning(string $field): ?string
+    {
+        $value = self::get($field);
+        if ($value === '') {
+            return null;
+        }
+        return match ($field) {
+            'pagespeed_api_key' => str_starts_with($value, 'AIza')
+                ? null
+                : 'This does not look like a Google API key (those start with "AIza"). '
+                    . 'Please re-copy it from Google Cloud Console.',
+            'google_oauth_client_id' => str_ends_with($value, '.apps.googleusercontent.com')
+                ? null
+                : 'This does not look like a Google OAuth Client ID '
+                    . '(those end with ".apps.googleusercontent.com"). '
+                    . 'Please re-copy it from Google Cloud Console.',
+            'google_oauth_client_secret' => str_starts_with($value, 'GOCSPX-')
+                ? null
+                : 'This does not look like a Google OAuth Client Secret '
+                    . '(those start with "GOCSPX-"). Please re-copy it.',
+            'google_oauth_redirect_uri' => str_starts_with($value, 'https://')
+                ? null
+                : 'The Redirect URI should start with https:// and match the '
+                    . 'Authorized redirect URI in Google Cloud Console exactly.',
+            default => null,
+        };
     }
 
     /** Where the effective value comes from: 'admin', 'env' or null. */
@@ -131,7 +208,7 @@ final class ApiConfig
         if ($definition === null) {
             return;
         }
-        $value = trim($value);
+        $value = self::normalize($field, $value);
         if ($definition['secret'] && $value !== '') {
             $value = TokenCipher::encrypt($value);
         }

@@ -66,7 +66,13 @@ if (PHP_SAPI !== 'cli' && !headers_sent()) {
         . "img-src 'self' data: https:; "
         . "connect-src 'self' https://checkout.razorpay.com https://api.razorpay.com; "
         . "frame-src https://checkout.razorpay.com https://api.razorpay.com; "
-        . "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'");
+        // form-action must allow accounts.google.com: the Search Console
+        // connect form POSTs to us and we 302-redirect to Google consent.
+        // Browsers apply form-action to the whole redirect chain, so
+        // 'self' alone silently blocks the Google redirect (button loads
+        // briefly, nothing happens, no error shown to the user).
+        . "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; "
+        . "form-action 'self' https://accounts.google.com");
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
     if ($https) {

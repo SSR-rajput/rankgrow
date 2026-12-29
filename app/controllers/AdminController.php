@@ -18,7 +18,9 @@ use App\Models\User;
 use App\Models\Website;
 use App\Services\ApiConfig;
 use App\Services\BillingService;
+use App\Services\GoogleOAuthService;
 use App\Services\LogoUploader;
+use App\Services\PageSpeedService;
 
 final class AdminController
 {
@@ -1123,12 +1125,16 @@ final class AdminController
                 'masked' => ApiConfig::masked($field),
                 'source' => ApiConfig::source($field),
                 'configured' => ApiConfig::isConfigured($field),
+                'unreadable' => ApiConfig::isUnreadable($field),
+                'formatWarning' => ApiConfig::formatWarning($field),
             ];
         }
         render('pages/admin/settings', [
             'title' => 'Settings & API Keys — RankGrow Admin',
             'meta_description' => 'Configure RankGrow API keys from the admin panel.',
             'fields' => $fields,
+            'googleProblems' => GoogleOAuthService::diagnostics(),
+            'expectedRedirectUri' => app_url('/oauth/google/callback'),
             'upiConfigured' => Setting::upiConfigured(),
             'appKeyConfigured' => trim((string) config('security.app_key', '')) !== '',
             'breadcrumbs' => [['Admin', '/admin'], ['Settings', null]],
@@ -1183,7 +1189,68 @@ final class AdminController
             'updated_fields' => $changed,
             'cleared_fields' => $cleared,
         ]);
-        flash('success', 'API key settings saved. The new values apply immediately.');
+        $warnings = [];
+        foreach (array_keys(ApiConfig::FIELDS) as $field) {
+            $warning = ApiConfig::formatWarning($field);
+            if ($warning !== null) {
+                $warnings[] = $warning;
+            }
+        }
+        flash('success', 'API key settings saved. The new values apply immediately.'
+            . ' Use the Test buttons below to confirm each integration works.');
+        if ($warnings !== []) {
+            flash('warning', implode(' ', $warnings));
+        }
+        redirect('/admin/settings');
+    }
+
+    /**
+     * Live-test an integration with the stored credentials and show the
+     * real result. PageSpeed makes a real API call; OAuth checks the
+     * saved values' format and redirect URI (the consent screen itself
+     * is tested by pressing Connect on the Search Console page).
+     * Failures show Google's actual error — never silence.
+     */
+    public function testApi(): void
+    {
+        AuthMiddleware::requireAdmin();
+        if (!csrf_verify()) {
+            flash('danger', 'Your session expired. Please try again.');
+            redirect('/admin/settings');
+        }
+        $which = (string) ($_POST['which'] ?? '');
+        if ($which === 'pagespeed') {
+            $result = PageSpeedService::test();
+            if ($result['ok']) {
+                $scores = $result['data']['scores'] ?? [];
+                flash('success', 'PageSpeed test passed — the API key works. '
+                    . 'Sample scores: Performance ' . ($scores['performance'] ?? '—')
+                    . ', Accessibility ' . ($scores['accessibility'] ?? '—')
+                    . ', Best Practices ' . ($scores['best_practices'] ?? '—')
+                    . ', SEO ' . ($scores['seo'] ?? '—') . '.');
+            } else {
+                flash('danger', 'PageSpeed test failed. '
+                    . ($result['error'] ?? 'Unknown error.'));
+            }
+        } elseif ($which === 'google_oauth') {
+            if (!GoogleOAuthService::isConfigured()) {
+                flash('danger', 'Search Console OAuth is not fully configured yet: '
+                    . 'Client ID, Client Secret and Redirect URI are all required.');
+            } else {
+                $problems = GoogleOAuthService::diagnostics();
+                if ($problems === []) {
+                    flash('success', 'Search Console OAuth values look correct. '
+                        . 'Now press "Connect Google Search Console" on the Search '
+                        . 'Console page — Google\'s consent screen should open. '
+                        . 'If Google shows an error there, it will now be displayed.');
+                } else {
+                    flash('danger', 'Search Console OAuth check found problems: '
+                        . implode(' ', $problems));
+                }
+            }
+        } else {
+            flash('warning', 'Unknown test requested.');
+        }
         redirect('/admin/settings');
     }
 

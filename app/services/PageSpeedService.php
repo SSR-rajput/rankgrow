@@ -73,14 +73,7 @@ final class PageSpeedService
             return ['ok' => false, 'error' => 'PageSpeed Insights could not be reached. The internal audit results are still shown below.', 'data' => null];
         }
         if ($status !== 200) {
-            $message = 'PageSpeed Insights returned an error (HTTP ' . $status . ').';
-            $decoded = json_decode($body, true);
-            $apiMessage = $decoded['error']['message'] ?? null;
-            if (is_string($apiMessage) && $apiMessage !== '') {
-                // API messages do not contain the key; safe to surface briefly.
-                $message .= ' ' . mb_substr($apiMessage, 0, 200);
-            }
-            return ['ok' => false, 'error' => $message, 'data' => null];
+            return ['ok' => false, 'error' => self::parseError($status, $body), 'data' => null];
         }
 
         $data = self::parseResponse($body);
@@ -88,6 +81,49 @@ final class PageSpeedService
             return ['ok' => false, 'error' => 'PageSpeed Insights returned an unexpected response. The internal audit results are still shown below.', 'data' => null];
         }
         return ['ok' => true, 'error' => null, 'data' => $data];
+    }
+
+    /**
+     * Turn a Google API error body into a clear, safe message.
+     * API error messages never contain the key, so the real reason
+     * (bad key, API not enabled, quota) is shown instead of silence.
+     */
+    public static function parseError(int $status, string $body): string
+    {
+        $message = 'PageSpeed Insights returned an error (HTTP ' . $status . ').';
+        $decoded = json_decode($body, true);
+        $apiMessage = is_array($decoded) ? ($decoded['error']['message'] ?? null) : null;
+        if (is_string($apiMessage) && $apiMessage !== '') {
+            $message .= ' Google said: ' . mb_substr($apiMessage, 0, 300);
+        }
+        $reason = is_array($decoded)
+            ? ($decoded['error']['details'][0]['reason'] ?? $decoded['error']['status'] ?? null)
+            : null;
+        if ($reason === 'API_KEY_INVALID' || $status === 400) {
+            $message .= ' The saved API key is probably wrong or copied with extra '
+                . 'characters — re-copy it in Admin -> Settings -> API Keys.';
+        } elseif ($status === 403) {
+            $message .= ' Check that the PageSpeed Insights API is enabled in the '
+                . 'same Google Cloud project and the key is not restricted away from it.';
+        } elseif ($status === 429) {
+            $message .= ' The free daily quota may be finished; it resets the next day.';
+        }
+        return $message;
+    }
+
+    /**
+     * Live test of the stored key against a small sample page, for the
+     * Admin -> Settings "Test" button. Returns Google's real error
+     * when the key does not work — never a silent failure.
+     *
+     * @return array{ok: bool, error: ?string, data: ?array}
+     */
+    public static function test(): array
+    {
+        if (!self::isConfigured()) {
+            return ['ok' => false, 'error' => self::configurationNotice(), 'data' => null];
+        }
+        return self::fetch('https://example.com/');
     }
 
     /**

@@ -62,10 +62,22 @@
                                 <span class="rg-muted small">
                                     (<?= $info['source'] === 'admin' ? 'saved in admin panel' : 'from server environment' ?>)
                                 </span>
+                            <?php elseif (!empty($info['unreadable'])): ?>
+                                <span class="badge text-bg-danger ms-1">Saved but unreadable</span>
                             <?php else: ?>
                                 <span class="badge text-bg-secondary ms-1">Not configured</span>
                             <?php endif; ?>
                         </label>
+                        <?php if (!empty($info['unreadable'])): ?>
+                            <div class="alert alert-danger small py-2">
+                                A value is saved here but cannot be read back (it was
+                                encrypted with a different APP_KEY). Please enter it again.
+                            </div>
+                        <?php elseif (!empty($info['formatWarning'])): ?>
+                            <div class="alert alert-warning small py-2">
+                                <?= e($info['formatWarning']) ?>
+                            </div>
+                        <?php endif; ?>
                         <div class="input-group">
                             <input class="form-control" id="field-<?= e($field) ?>"
                                    name="<?= e($field) ?>"
@@ -98,5 +110,45 @@
                 <i class="bi bi-save me-1"></i>Save API Keys
             </button>
         </form>
+
+        <div class="rg-card mt-4">
+            <h2 class="h5"><i class="bi bi-clipboard2-check me-2"></i>Test Integrations</h2>
+            <p class="rg-muted small">
+                Press Test after saving. PageSpeed makes a real call to Google with
+                the saved key and shows Google's actual error if it fails.
+                Search Console checks the saved Client ID, Secret and Redirect URI.
+                Your keys are never shown or sent anywhere except Google.
+            </p>
+            <?php if (!empty($googleProblems)): ?>
+                <div class="alert alert-warning small">
+                    <strong>Search Console check:</strong>
+                    <ul class="mb-0">
+                        <?php foreach ($googleProblems as $problem): ?>
+                            <li><?= e($problem) ?></li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            <?php endif; ?>
+            <p class="rg-muted small">
+                Authorized redirect URI in Google Cloud Console must be exactly:<br>
+                <code><?= e($expectedRedirectUri) ?></code>
+            </p>
+            <div class="d-flex gap-2 flex-wrap">
+                <form method="post" action="/admin/settings/api-test" class="d-inline">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="which" value="pagespeed">
+                    <button class="btn btn-rg-outline btn-sm" type="submit">
+                        <i class="bi bi-speedometer2 me-1"></i>Test PageSpeed API
+                    </button>
+                </form>
+                <form method="post" action="/admin/settings/api-test" class="d-inline">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="which" value="google_oauth">
+                    <button class="btn btn-rg-outline btn-sm" type="submit">
+                        <i class="bi bi-google me-1"></i>Test Search Console OAuth
+                    </button>
+                </form>
+            </div>
+        </div>
     </div>
 </section>
