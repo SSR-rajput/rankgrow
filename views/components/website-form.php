@@ -82,7 +82,7 @@ $selectedCategory = old('category_id') !== ''
             <label class="form-label" for="logo">Website Logo</label>
             <input type="file" class="form-control" id="logo" name="logo"
                    accept="image/png,image/jpeg,image/webp,image/gif">
-            <div class="form-text rg-muted">PNG, JPEG, WebP or GIF, maximum 2 MB.</div>
+            <div class="form-text rg-muted">PNG, JPEG, WebP or GIF, maximum 8 MB. Large images are resized automatically.</div>
             <?php if ($isEdit && !empty($website['logo_path'])): ?>
                 <div class="d-flex align-items-center gap-2 mt-2">
                     <img src="<?= e($website['logo_path']) ?>" alt="Current logo"

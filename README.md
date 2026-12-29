@@ -167,7 +167,8 @@ Phase 2 delivered website submission, the directory and admin approval:
   duplicate-domain detection (including `www.` variants), a honeypot
   field, submission rate limiting, and a description link-stuffing guard.
 - **Logo uploads:** PNG, JPEG, WebP or GIF only, verified by real MIME
-  type and image header, maximum 2 MB and 2000 x 2000 pixels, stored
+  type and image header, maximum 8 MB upload (large images, e.g. phone
+  screenshots, are downscaled with GD to at most 1200 px and re-encoded), stored
   with a random filename under `public/uploads/logos/` where script
   execution is disabled. SVG is rejected because it can carry scripts.
 - **Plan listing limits:** Free 1 website, Pro 5, Business 15 (read from

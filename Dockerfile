@@ -3,8 +3,9 @@
 FROM php:8.3-apache
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libonig-dev ca-certificates \
-    && docker-php-ext-install pdo_mysql mbstring \
+    && apt-get install -y --no-install-recommends libonig-dev libpng-dev libjpeg62-turbo-dev libwebp-dev libfreetype6-dev ca-certificates \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install pdo_mysql mbstring gd exif \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 
@@ -17,6 +18,10 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' \
     && printf '<Directory /var/www/html/public>\n    AllowOverride All\n    Require all granted\n</Directory>\n' \
         > /etc/apache2/conf-available/rankgrow.conf \
     && a2enconf rankgrow
+
+# Accept phone-screenshot uploads (app limit is 8 MB; GD resizes them)
+RUN printf 'upload_max_filesize=8M\npost_max_size=10M\nmemory_limit=256M\n' \
+        > /usr/local/etc/php/conf.d/rankgrow-uploads.ini
 
 WORKDIR /var/www/html
 COPY . /var/www/html

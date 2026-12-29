@@ -17,7 +17,16 @@
             </div>
         <?php endif; ?>
 
-        <?php if ($upiConfigured): ?>
+        <?php if (!empty($upi['qr_missing'])): ?>
+            <div class="alert alert-danger">
+                <i class="bi bi-exclamation-triangle me-1"></i>
+                <strong>QR file missing, please re-upload.</strong>
+                A QR image was saved earlier, but the file is no longer on the
+                server (this can happen after a redeploy on hosting with a
+                temporary filesystem). Checkout is showing only your UPI ID
+                until you upload the QR image again below.
+            </div>
+        <?php elseif ($upiConfigured): ?>
             <div class="alert alert-success">
                 <i class="bi bi-check-circle me-1"></i>
                 UPI checkout is live. Users can pay by scanning your QR code.
@@ -34,7 +43,7 @@
             <div class="col-md-5">
                 <div class="rg-card text-center h-100">
                     <h2 class="h5">Current QR Code</h2>
-                    <?php if (!empty($upi['qr_path'])): ?>
+                    <?php if (!empty($upi['qr_path']) && empty($upi['qr_missing'])): ?>
                         <img src="<?= e($upi['qr_path']) ?>"
                              alt="Your UPI QR code"
                              class="img-fluid rounded" style="max-width:260px">
@@ -43,6 +52,14 @@
                         <?php endif; ?>
                         <?php if (!empty($upi['upi_id'])): ?>
                             <p class="rg-muted mb-0">UPI ID: <strong><?= e($upi['upi_id']) ?></strong></p>
+                        <?php endif; ?>
+                    <?php elseif (!empty($upi['qr_missing'])): ?>
+                        <div class="rg-empty">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            QR file missing, please re-upload.
+                        </div>
+                        <?php if (!empty($upi['upi_id'])): ?>
+                            <p class="rg-muted mt-3 mb-0">UPI ID: <strong><?= e($upi['upi_id']) ?></strong></p>
                         <?php endif; ?>
                     <?php else: ?>
                         <div class="rg-empty">
@@ -65,13 +82,13 @@
                         <?= csrf_field() ?>
                         <div class="mb-3">
                             <label class="form-label" for="qr_image">
-                                UPI QR Code Image <?= !empty($upi['qr_path']) ? '(leave empty to keep current)' : '' ?>
+                                UPI QR Code Image <?= (!empty($upi['qr_path']) && empty($upi['qr_missing'])) ? '(leave empty to keep current)' : '' ?>
                             </label>
                             <input class="form-control" type="file" id="qr_image" name="qr_image"
                                    accept="image/png,image/jpeg,image/webp,image/gif"
-                                   <?= empty($upi['qr_path']) ? 'required' : '' ?>>
+                                   <?= (empty($upi['qr_path']) || !empty($upi['qr_missing'])) ? 'required' : '' ?>>
                             <div class="form-text">
-                                PNG, JPEG, WebP or GIF, maximum 2 MB, maximum 2000 x 2000 pixels.
+                                PNG, JPEG, WebP or GIF, maximum 8 MB. A full phone screenshot is fine — large images are resized automatically.
                             </div>
                         </div>
                         <div class="mb-3">

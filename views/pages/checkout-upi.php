@@ -37,10 +37,16 @@
             <div class="row g-3">
                 <div class="col-md-5">
                     <div class="rg-card text-center h-100">
-                        <?php if (!empty($upi['qr_path'])): ?>
+                        <?php if (!empty($upi['qr_path']) && empty($upi['qr_missing'])): ?>
                             <img src="<?= e($upi['qr_path']) ?>"
                                  alt="UPI QR code for <?= e($upi['payee_name'] ?? 'RankGrow') ?>"
                                  class="img-fluid rounded" style="max-width:280px">
+                        <?php else: ?>
+                            <div class="alert alert-warning text-start mb-0">
+                                <i class="bi bi-exclamation-triangle me-1"></i>
+                                The QR code image is temporarily unavailable.
+                                Please pay using the UPI ID below instead.
+                            </div>
                         <?php endif; ?>
                         <p class="mt-3 mb-1">
                             Pay exactly <strong class="fs-4"><?= e(money_inr($payment['amount'])) ?></strong>
@@ -97,7 +103,7 @@
                                 <input class="form-control" type="file" id="proof" name="proof"
                                        accept="image/png,image/jpeg,image/webp,image/gif">
                                 <div class="form-text">
-                                    PNG, JPEG, WebP or GIF, maximum 2 MB. Helps us verify faster.
+                                    PNG, JPEG, WebP or GIF, maximum 8 MB. A phone screenshot is fine — large images are resized automatically. Helps us verify faster.
                                 </div>
                             </div>
                             <button class="btn btn-rg-primary" type="submit">

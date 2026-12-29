@@ -230,6 +230,11 @@ final class AdminController
             flash('danger', 'Please upload your UPI QR code image so payers can scan it at checkout.');
             redirect('/admin/payment-settings');
         }
+        if (!LogoUploader::exists($qrPath)) {
+            flash('danger', 'The saved QR image file is missing on the server. '
+                . 'Please upload your UPI QR code image again.');
+            redirect('/admin/payment-settings');
+        }
 
         Setting::set('upi_qr_path', $qrPath);
         Setting::set('upi_id', $upiId);
