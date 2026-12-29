@@ -1,0 +1,30 @@
+# RankGrow — Docker image for cloud deployment (e.g. Render Web Service)
+# PHP 8.3 + Apache, document root = public/
+FROM php:8.3-apache
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libonig-dev \
+    && docker-php-ext-install pdo_mysql mbstring \
+    && a2enmod rewrite headers \
+    && rm -rf /var/lib/apt/lists/*
+
+# Point Apache at public/ and allow .htaccess overrides there
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' \
+        /etc/apache2/sites-available/*.conf \
+    && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' \
+        /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
+    && printf '<Directory /var/www/html/public>\n    AllowOverride All\n    Require all granted\n</Directory>\n' \
+        > /etc/apache2/conf-available/rankgrow.conf \
+    && a2enconf rankgrow
+
+WORKDIR /var/www/html
+COPY . /var/www/html
+
+# Writable runtime folders (uploads + logs)
+RUN mkdir -p public/uploads storage/logs storage/reports \
+    && chown -R www-data:www-data public/uploads storage \
+    && chmod -R 775 public/uploads storage
+
+# Render provides $PORT; Apache must listen on it.
+CMD ["sh", "-c", "sed -ri \"s/Listen 80/Listen ${PORT:-80}/\" /etc/apache2/ports.conf && sed -ri \"s/:80>/:${PORT:-80}>/\" /etc/apache2/sites-available/*.conf && apache2-foreground"]

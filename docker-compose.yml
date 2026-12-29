@@ -1,0 +1,55 @@
+# RankGrow — local / VPS stack: PHP-Apache app + MySQL 8.
+# Usage:
+#   cp .env.example .env   (set DB_PASSWORD etc. to match below)
+#   docker compose up -d --build
+#   docker compose exec app php database/create_admin.php
+# The app is then available at http://localhost:8080
+# For production, put a reverse proxy with HTTPS in front and set
+# APP_URL to your real domain. Uploaded files live in the
+# rankgrow-uploads volume so they survive container rebuilds.
+services:
+  app:
+    build: .
+    ports:
+      - "8080:80"
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: http://localhost:8080
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: rankgrow
+      DB_USERNAME: rankgrow
+      DB_PASSWORD: ${DB_PASSWORD:-change-me-strong-password}
+      APP_KEY: ${APP_KEY:-}
+      MAIL_ENABLED: "false"
+    volumes:
+      - rankgrow-uploads:/var/www/html/public/uploads
+      - rankgrow-logs:/var/www/html/storage/logs
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_DATABASE: rankgrow
+      MYSQL_USER: rankgrow
+      MYSQL_PASSWORD: ${DB_PASSWORD:-change-me-strong-password}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-change-me-root-password}
+    volumes:
+      - rankgrow-db:/var/lib/mysql
+      # First boot only: schema + seed are imported automatically.
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  rankgrow-db:
+  rankgrow-uploads:
+  rankgrow-logs:

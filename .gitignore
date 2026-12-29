@@ -1,0 +1,13 @@
+.env
+/vendor/
+storage/logs/*.log
+storage/reports/*
+!storage/reports/.gitkeep
+public/uploads/*
+!public/uploads/.gitkeep
+!public/uploads/.htaccess
+!public/uploads/index.html
+!public/uploads/logos/
+public/uploads/logos/*
+!public/uploads/logos/.gitkeep
+!public/uploads/logos/index.html

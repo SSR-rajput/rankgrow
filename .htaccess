@@ -1,0 +1,15 @@
+# RankGrow root .htaccess
+# Preferred setup: point the document root to public/.
+# This file is a fallback for shared hosting where you cannot change
+# the document root: it forwards everything into public/ and blocks
+# direct access to application folders and sensitive files.
+
+RewriteEngine On
+
+# Block sensitive files and folders
+RewriteRule ^(\.env|composer\.(json|lock)|README\.md|TESTING\.md)$ - [F,L]
+RewriteRule ^(app|views|database|storage|admin|user|api)(/|$) - [F,L]
+
+# Forward to public/
+RewriteCond %{REQUEST_URI} !^/public/
+RewriteRule ^(.*)$ public/$1 [L]
