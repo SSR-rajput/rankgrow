@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= e($title) ?></title>
     <meta name="description" content="<?= e($meta_description) ?>">
+    <meta name="google-site-verification" content="_RzY8xhErGlFj-bXk_w4FfK_IRst5li_ht9s2BWJTHY">
     <link rel="canonical" href="<?= e($canonical) ?>">
     <meta property="og:type" content="<?= e($og_type ?? 'website') ?>">
     <meta property="og:site_name" content="RankGrow">
